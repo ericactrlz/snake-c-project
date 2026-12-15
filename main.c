@@ -12,6 +12,9 @@ int main(void)
 
     SetTargetFPS(60);
 
+    // ESC should not close the window; the game uses it as "back"
+    SetExitKey(KEY_NULL);
+
     Game *game = game_create();
 
     if (game == NULL)
@@ -27,7 +30,7 @@ int main(void)
     }
 
     // Main game loop
-    while (!WindowShouldClose())
+    while (!WindowShouldClose() && !game->quit)
     {
         // 1. Process keyboard input
         game_input(game);

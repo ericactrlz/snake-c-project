@@ -12,6 +12,11 @@
 #define SCREEN_WIDTH (COLUMNS * CELL_SIZE)
 #define SCREEN_HEIGHT (ROWS * CELL_SIZE + HUD_HEIGHT)
 
+// Speed settings (seconds per step)
+#define START_MOVE_INTERVAL 0.15f
+#define SPEED_STEP 0.005f
+#define MIN_MOVE_INTERVAL 0.06f
+
 // Food entity
 typedef struct
 {
@@ -32,6 +37,14 @@ typedef enum
 
 } GameStatus;
 
+// Options of the main menu
+typedef enum
+{
+    MENU_START,
+    MENU_QUIT
+
+} MenuOption;
+
 // Main game state
 typedef struct
 {
@@ -39,6 +52,12 @@ typedef struct
     Food food;
 
     GameStatus status;
+
+    // Highlighted option in the main menu
+    MenuOption menuChoice;
+
+    // Set to true when the player chooses Quit
+    bool quit;
 
     int score;
     int highScore;
