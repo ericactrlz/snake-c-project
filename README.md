@@ -4,7 +4,8 @@ Grid-based Snake game developed in C using raylib
 ## The game
 
 The snake moves on a 30 x 30 grid. Eat the red apples to grow and score
-points. The game ends when the snake hits a wall or its own body, and it
+points. The snake can go through the walls: it comes back in on the
+opposite side. The game ends when the snake hits its own body, and it
 is won when the snake fills the whole board.
 
 - The snake starts in the middle of the board, 3 segments long, moving right.
@@ -86,7 +87,7 @@ opens in `MENU`, and the status changes like this:
 | `MENU` | Enter on Start | `PLAYING` (new game) |
 | `MENU` | Enter on Quit | the game closes |
 | `PLAYING` | P or ESC | `PAUSED` |
-| `PLAYING` | the snake hits a wall or itself | `GAME_OVER` |
+| `PLAYING` | the snake hits itself | `GAME_OVER` |
 | `PLAYING` | the snake fills the board | `WON` |
 | `PLAYING` | out of memory | `GAME_ERROR` |
 | `PAUSED` | P | `PLAYING` |
@@ -108,9 +109,10 @@ the speed the same on fast and slow computers.
 
 ### One step of the snake (`game_step`)
 
-1. Work out where the head will be next (`snake_next_head`).
+1. Work out where the head will be next (`snake_next_head`). If that
+   cell is outside the board, it wraps around to the opposite side.
 2. Check if that cell has the apple, so the snake will grow.
-3. If the head would leave the board or hit the body: game over.
+3. If the head would hit the body: game over.
 4. Move the snake: every segment takes the place of the one in front of
    it, the head goes to the new cell. When growing, the array gets one
    more segment (made bigger with `realloc` when needed).
