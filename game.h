@@ -4,9 +4,9 @@
 #include "snake.h"
 
 // Board configuration
-#define COLUMNS 30
-#define ROWS 30
-#define CELL_SIZE 20
+#define COLUMNS 20
+#define ROWS 15
+#define CELL_SIZE 40
 #define HUD_HEIGHT 60
 
 #define SCREEN_WIDTH (COLUMNS * CELL_SIZE)

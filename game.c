@@ -278,18 +278,30 @@ static void game_step(Game *game)
 
     Position nextHead = snake_next_head(snake);
 
+    // Going through a wall: come back in on the opposite side
+    if (nextHead.x < 0)
+    {
+        nextHead.x = COLUMNS - 1;
+    }
+    else if (nextHead.x >= COLUMNS)
+    {
+        nextHead.x = 0;
+    }
+
+    if (nextHead.y < 0)
+    {
+        nextHead.y = ROWS - 1;
+    }
+    else if (nextHead.y >= ROWS)
+    {
+        nextHead.y = 0;
+    }
+
     // Check whether the snake will eat food
     bool growing =
         game->food.active &&
         nextHead.x == game->food.position.x &&
         nextHead.y == game->food.position.y;
-
-    // Check wall collision
-    if (snake_hits_wall(nextHead, COLUMNS, ROWS))
-    {
-        game->status = GAME_OVER;
-        return;
-    }
 
     // Check self-collision
     if (snake_hits_body(snake, nextHead, growing))
@@ -361,77 +373,354 @@ void game_update(Game *game, float deltaTime)
     }
 }
 
-// Draw the board
+// Draw the board: one solid white area under the top bar
 static void draw_grid(void)
 {
-    for (int y = 0; y < ROWS; y++)
-    {
-        for (int x = 0; x < COLUMNS; x++)
-        {
-            Color color;
-
-            if ((x + y) % 2 == 0)
-            {
-                color = (Color){30, 40, 35, 255};
-            }
-            else
-            {
-                color = (Color){35, 45, 40, 255};
-            }
-
-            DrawRectangle(
-                x * CELL_SIZE,
-                y * CELL_SIZE + HUD_HEIGHT,
-                CELL_SIZE,
-                CELL_SIZE,
-                color
-            );
-        }
-    }
+    DrawRectangle(
+        0,
+        HUD_HEIGHT,
+        COLUMNS * CELL_SIZE,
+        ROWS * CELL_SIZE,
+        WHITE
+    );
 }
 
-// Draw the snake
+// The character drawings come from a sketch made for 40-pixel cells.
+// px scales a size from that sketch to the real CELL_SIZE.
+static float px(float size)
+{
+    return size * CELL_SIZE / 40.0f;
+}
+
+// Pixel position of the top-left corner of a cell on the screen
+static Vector2 cell_corner(Position p)
+{
+    Vector2 corner;
+
+    corner.x = (float)(p.x * CELL_SIZE);
+    corner.y = (float)(p.y * CELL_SIZE + HUD_HEIGHT);
+
+    return corner;
+}
+
+// Draw the head of the purple monster: messy hair, angry eyes,
+// a tooth and a frown
+
+static void draw_snake_head(const Snake *snake)
+{
+    Color purple = (Color){165, 55, 165, 255};
+    Color darkPurple = (Color){65, 15, 75, 255};
+    Color shadow = (Color){105, 30, 110, 255};
+    Color grey = (Color){115, 115, 115, 255};
+
+    Vector2 corner = cell_corner(snake->body[0].position);
+
+    float x = corner.x;
+    float y = corner.y;
+
+    // Main purple body
+    DrawRectangleRounded(
+        (Rectangle){x, y, CELL_SIZE - px(2), CELL_SIZE - px(2)},
+        0.3f, 8, purple
+    );
+
+    // Dark fur spikes on the sides
+    DrawTriangle(
+        (Vector2){x + px(3), y + px(12)},
+        (Vector2){x - px(4), y + px(8)},
+        (Vector2){x + px(3), y + px(19)},
+        darkPurple
+    );
+
+    DrawTriangle(
+        (Vector2){x + px(34), y + px(12)},
+        (Vector2){x + px(41), y + px(7)},
+        (Vector2){x + px(34), y + px(22)},
+        darkPurple
+    );
+
+    // Wild, tangled and spiky hair
+    float roots[] = {4, 9, 14, 20, 26, 32, 36};
+    float tips[]  = {0, 13, 7, 24, 20, 39, 32};
+    float heights[] = {13, 16, 19, 14, 20, 15, 12};
+
+    for (int i = 0; i < 7; i++)
+    {
+        Vector2 root = {
+            x + px(roots[i]),
+            y + px(3)
+        };
+
+        Vector2 bend = {
+            x + px(tips[i]),
+            y - px(heights[i] / 2)
+        };
+
+        Vector2 tip = {
+            x + px(tips[i] + (i % 2 == 0 ? -3 : 3)),
+            y - px(heights[i])
+        };
+
+        DrawLineEx(root, bend, px(2.5f), darkPurple);
+        DrawLineEx(bend, tip, px(2.5f), darkPurple);
+    }
+
+    // Extra messy hair sticking out
+    DrawLineEx(
+        (Vector2){x + px(9), y + px(2)},
+        (Vector2){x + px(5), y - px(8)},
+        px(2), darkPurple
+    );
+
+    DrawLineEx(
+        (Vector2){x + px(29), y + px(2)},
+        (Vector2){x + px(36), y - px(9)},
+        px(2.5f), darkPurple
+    );
+
+    // Crazy, uneven eyes
+    float leftX = x + px(12);
+    float rightX = x + px(28);
+    float leftY = y + px(16);
+    float rightY = y + px(17);
+
+    // Dark eye shadows
+    DrawCircleV((Vector2){leftX, leftY}, px(9), darkPurple);
+    DrawCircleV((Vector2){rightX, rightY}, px(8), darkPurple);
+
+    // Grey eye outlines
+    DrawCircleV((Vector2){leftX, leftY}, px(7.5f), grey);
+    DrawCircleV((Vector2){rightX, rightY}, px(6.5f), grey);
+
+    // Bulging white eyes
+    DrawCircleV((Vector2){leftX, leftY}, px(6.5f), WHITE);
+    DrawCircleV((Vector2){rightX, rightY}, px(5.5f), WHITE);
+
+    // Pupils looking in different directions
+    DrawCircleV(
+        (Vector2){leftX - px(2), leftY - px(1)},
+        px(3.5f), BLACK
+    );
+
+    DrawCircleV(
+        (Vector2){rightX + px(2), rightY + px(2)},
+        px(3), BLACK
+    );
+
+    // Thick, crooked and aggressive eyebrows
+    DrawLineEx(
+        (Vector2){x + px(4), y + px(6)},
+        (Vector2){x + px(17), y + px(11)},
+        px(4), darkPurple
+    );
+
+    DrawLineEx(
+        (Vector2){x + px(21), y + px(10)},
+        (Vector2){x + px(36), y + px(5)},
+        px(4), darkPurple
+    );
+
+    // Wrinkles between the eyebrows
+    DrawLineEx(
+        (Vector2){x + px(18), y + px(9)},
+        (Vector2){x + px(20), y + px(13)},
+        px(1.5f), darkPurple
+    );
+
+    // Dark monstrous mouth
+    DrawEllipse(
+        (int)(x + px(20)),
+        (int)(y + px(33)),
+        px(11),
+        px(6),
+        darkPurple
+    );
+
+    // Jagged upper teeth
+    DrawTriangle(
+        (Vector2){x + px(10), y + px(29)},
+        (Vector2){x + px(15), y + px(29)},
+        (Vector2){x + px(13), y + px(35)},
+        WHITE
+    );
+
+    DrawTriangle(
+        (Vector2){x + px(17), y + px(28)},
+        (Vector2){x + px(22), y + px(29)},
+        (Vector2){x + px(19), y + px(35)},
+        WHITE
+    );
+
+    DrawTriangle(
+        (Vector2){x + px(25), y + px(29)},
+        (Vector2){x + px(30), y + px(28)},
+        (Vector2){x + px(28), y + px(35)},
+        WHITE
+    );
+
+    // One crooked lower fang
+    DrawTriangle(
+        (Vector2){x + px(20), y + px(38)},
+        (Vector2){x + px(25), y + px(37)},
+        (Vector2){x + px(23), y + px(33)},
+        WHITE
+    );
+}
+
+
+// Draw the snake: rounded purple body parts and the monster head
 static void draw_snake(const Snake *snake)
 {
-    for (size_t i = 0; i < snake->length; i++)
+    Color purple = (Color){165, 65, 165, 255};
+
+    // From the tail to the neck; the head is drawn last, on top
+    for (size_t n = snake->length - 1; n > 0; n--)
     {
-        Position p = snake->body[i].position;
+        Vector2 corner = cell_corner(snake->body[n].position);
 
-        Color color;
+        Rectangle part = {
+            corner.x + px(2.0f),
+            corner.y + px(2.0f),
+            CELL_SIZE - px(6.0f),
+            CELL_SIZE - px(6.0f)
+        };
 
-        if (i == 0)
-        {
-            color = LIME;
-        }
-        else
-        {
-            color = GREEN;
-        }
-
-        DrawRectangle(
-            p.x * CELL_SIZE + 1,
-            p.y * CELL_SIZE + HUD_HEIGHT + 1,
-            CELL_SIZE - 2,
-            CELL_SIZE - 2,
-            color
-        );
+        DrawRectangleRounded(part, 0.3f, 8, purple);
     }
+
+    draw_snake_head(snake);
 }
 
-// Draw the current food item
+// Draw the food as a worried yellow blob
+
+// Draw the food as a one-eyed Minion-like character
 static void draw_food(const Food *food)
 {
     if (!food->active)
         return;
 
-    DrawCircle(
-        food->position.x * CELL_SIZE + CELL_SIZE / 2,
-        food->position.y * CELL_SIZE + HUD_HEIGHT
-            + CELL_SIZE / 2,
-        CELL_SIZE / 2.0f - 2,
-        RED
+    Color yellow = (Color){255, 235, 10, 255};
+    Color blue = (Color){35, 95, 190, 255};
+    Color darkBlue = (Color){20, 55, 120, 255};
+    Color grey = (Color){130, 130, 130, 255};
+    Color lightGrey = (Color){205, 205, 205, 255};
+
+    Vector2 corner = cell_corner(food->position);
+
+    float x = corner.x;
+    float y = corner.y;
+    float size = CELL_SIZE - px(2.0f);
+
+    // Yellow body
+    DrawRectangleRounded(
+        (Rectangle){x, y, size, size},
+        0.3f, 8, yellow
+    );
+
+    // Three little hairs
+    for (int i = 0; i < 3; i++)
+    {
+        float hairX = x + px(14.0f + i * 7.0f);
+
+        DrawLineEx(
+            (Vector2){hairX, y + px(2.0f)},
+            (Vector2){hairX + px(2.0f), y - px(3.0f)},
+            px(1.5f),
+            BLACK
+        );
+    }
+
+    // Blue overalls at the bottom
+    DrawRectangle(
+        (int)(x + px(4.0f)),
+        (int)(y + px(32.0f)),
+        (int)px(30.0f),
+        (int)px(6.0f),
+        blue
+    );
+
+    // Overall straps
+    DrawLineEx(
+        (Vector2){x + px(8.0f), y + px(27.0f)},
+        (Vector2){x + px(11.0f), y + px(35.0f)},
+        px(3.0f),
+        blue
+    );
+
+    DrawLineEx(
+        (Vector2){x + px(29.0f), y + px(27.0f)},
+        (Vector2){x + px(26.0f), y + px(35.0f)},
+        px(3.0f),
+        blue
+    );
+
+    // Overall buttons
+    DrawCircleV(
+        (Vector2){x + px(11.0f), y + px(33.0f)},
+        px(1.5f),
+        YELLOW
+    );
+
+    DrawCircleV(
+        (Vector2){x + px(27.0f), y + px(33.0f)},
+        px(1.5f),
+        YELLOW
+    );
+
+    // Goggle strap
+    DrawRectangle(
+        (int)x,
+        (int)(y + px(16.0f)),
+        (int)size,
+        (int)px(3.0f),
+        grey
+    );
+
+    // Large silver goggle
+    DrawCircleV(
+        (Vector2){x + px(20.0f), y + px(17.0f)},
+        px(11.0f),
+        darkBlue
+    );
+
+    DrawCircleV(
+        (Vector2){x + px(20.0f), y + px(17.0f)},
+        px(10.0f),
+        grey
+    );
+
+    DrawCircleV(
+        (Vector2){x + px(20.0f), y + px(17.0f)},
+        px(8.0f),
+        lightGrey
+    );
+
+    // White eye
+    DrawCircleV(
+        (Vector2){x + px(20.0f), y + px(17.0f)},
+        px(6.5f),
+        WHITE
+    );
+
+    // Black pupil
+    DrawCircleV(
+        (Vector2){x + px(20.0f), y + px(19.0f)},
+        px(3.0f),
+        BLACK
+    );
+
+    // Small worried mouth
+    DrawRing(
+        (Vector2){x + px(21.0f), y + px(35.0f)},
+        px(3.0f),
+        px(4.0f),
+        200.0f,
+        340.0f,
+        8,
+        BLACK
     );
 }
+
 
 // Draw score and debug information
 static void draw_hud(const Game *game)
@@ -447,9 +736,13 @@ static void draw_hud(const Game *game)
         10, 8, 22, WHITE
     );
 
+    // Right-aligned, so it stays at the right edge for any window width
+    const char *bestText = TextFormat("Best: %d", game->highScore);
+
     DrawText(
-        TextFormat("Best: %d", game->highScore),
-        440, 8, 22, WHITE
+        bestText,
+        SCREEN_WIDTH - MeasureText(bestText, 22) - 10,
+        8, 22, WHITE
     );
 
     DrawText(
@@ -764,4 +1057,58 @@ void game_draw(const Game *game)
  * game_create reads the file once at start. game_step saves the
  * file at the moment a new record is set, so the record is kept
  * even if the window is closed in the middle of a game.
+ *
+ * How the characters are drawn (draw_snake, draw_snake_head,
+ * draw_food)
+ *
+ * The characters come from a sketch made for 40-pixel cells. Every
+ * size in it goes through px, which multiplies it by
+ * CELL_SIZE / 40, so the drawings always fit the cells: changing
+ * CELL_SIZE in game.h makes the whole game bigger or smaller.
+ * cell_corner turns a grid position into the pixel at the top-left
+ * corner of that cell, and every part of a character is placed
+ * from there ("x + px(...)", "y + px(...)").
+ *
+ * The snake's body parts are purple rounded squares
+ * (DrawRectangleRounded), a little smaller than a cell so there is
+ * a gap between them. They are drawn from the tail to the neck, and
+ * the head last, so it is always on top. The head is a bigger
+ * rounded square with messy hair (thick lines, DrawLineEx) sticking
+ * up above it, two white eyes, angry eyebrows (high at the outside,
+ * low in the middle), a white tooth and a frown. The characters
+ * stay upright like in the sketch; only the pupils move a little
+ * towards the snake's direction, so it looks where it is going.
+ *
+ * raylib fills a triangle only when its corners are given
+ * counter-clockwise, so the tooth's corners are listed in that
+ * order. The frown is part of a ring (DrawRing): angles are measured
+ * clockwise from the right, so 210 to 330 degrees is the top part
+ * of the ring, which looks like an upside-down smile.
+ *
+ * The food is a yellow rounded square with two eyes, worried
+ * eyebrows (low at the outside, high in the middle, the opposite of
+ * angry) and a small frown, because it is about to be eaten.
+ *
+ * The monster's hair is five strands. Each strand is two thick lines
+ * that meet at a bend, which makes it look squiggly. The arrays
+ * rootX, bendX, bendY, tipX and tipY hold the three points of each
+ * strand (negative y means above the head), and one loop draws all
+ * five. The yellow block's three hair strokes are small top parts
+ * of rings, 7 sketch pixels apart.
+ *
+ * The board (draw_grid) is one white rectangle of COLUMNS x ROWS
+ * cells under the top bar. With 20 x 15 cells of 40 pixels it is
+ * 800 x 600, so the window is 800 x 660 with the 60-pixel top bar.
+ *
+ * How the snake goes through the walls (game_step)
+ *
+ * The columns are numbered 0 to COLUMNS - 1 and the rows 0 to
+ * ROWS - 1. If the next head position is outside the board, it is
+ * moved to the opposite edge: -1 becomes the last column or row,
+ * and COLUMNS (or ROWS) becomes 0. This happens before the food
+ * check, so food on the far edge is eaten when the snake comes
+ * through the wall, and before the self-collision check, so running
+ * into your own body on the other side still ends the game. The
+ * snake_hits_wall function in snake.c is not used any more; it is
+ * kept in case the walls should stop the snake again.
  */
