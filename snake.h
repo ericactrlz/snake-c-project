@@ -1,0 +1,4 @@
+#ifndef SNAKE_GAME_C_SNAKE_H
+#define SNAKE_GAME_C_SNAKE_H
+
+#endif //SNAKE_GAME_C_SNAKE_H
