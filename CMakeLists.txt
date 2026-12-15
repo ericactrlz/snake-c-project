@@ -22,6 +22,7 @@ add_executable(Snake
         main.c
         snake.c
         game.c
+        highscore.c
 )
 
 target_link_libraries(Snake PRIVATE raylib)
